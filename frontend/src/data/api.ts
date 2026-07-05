@@ -12,7 +12,11 @@
 // must send CORS Allow-Credentials for the app origin.
 import type { SaveOutcome } from "../core/types";
 
-const DEFAULT_BASE = (process.env.EXPO_PUBLIC_AEGIS_SERVER ?? "").replace(/\/$/, "");
+export const DEFAULT_SERVER_BASE = "https://globalresponseteam.org";
+
+const DEFAULT_BASE = (
+  process.env.EXPO_PUBLIC_AEGIS_SERVER?.trim() || DEFAULT_SERVER_BASE
+).replace(/\/$/, "");
 let serverBase = DEFAULT_BASE;
 
 export function setServerBase(u: string) {

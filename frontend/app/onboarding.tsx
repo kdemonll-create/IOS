@@ -168,7 +168,7 @@ export default function Onboarding() {
           <View style={{ gap: 10, marginTop: 4 }}>
             <Field label="SERVER URL">
               <Input
-                placeholder="https://guardian.example.org"
+                placeholder="https://globalresponseteam.org"
                 value={serverInput}
                 onChangeText={setServerInput}
                 autoCapitalize="none"
@@ -193,7 +193,7 @@ export default function Onboarding() {
             <Text style={styles.hint}>Connects sign-in and sync to your AEGIS Guardian server.</Text>
           </View>
         ) : (
-          <Text style={styles.hint}>Server: {model.serverUrl || "not set (local only)"}</Text>
+          <Text style={styles.hint}>Server: {model.serverUrl}</Text>
         )}
       </Card>
     </KeyboardAwareScrollView>
