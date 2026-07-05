@@ -35,10 +35,19 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
   } catch {
     throw new ApiError("offline");
   }
-  if (resp.status === 401) throw new ApiError("auth", "Session expired");
-  if (resp.status === 403) throw new ApiError("forbidden", "Forbidden");
-  if (!resp.ok) throw new ApiError("error", `Server ${resp.status}`);
   const text = await resp.text();
+  let detail: string | undefined;
+  if (text) {
+    try {
+      const parsed = JSON.parse(text);
+      detail = typeof parsed?.detail === "string" ? parsed.detail : undefined;
+    } catch {
+      /* non-JSON body */
+    }
+  }
+  if (resp.status === 401) throw new ApiError("auth", detail ?? "Session expired");
+  if (resp.status === 403) throw new ApiError("forbidden", detail ?? "Forbidden");
+  if (!resp.ok) throw new ApiError("error", detail ?? `Server ${resp.status}`);
   return (text ? JSON.parse(text) : null) as T;
 }
 

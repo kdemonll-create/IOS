@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, Pressable, StyleSheet, Modal, Share } from "react-native";
+import { View, Text, Pressable, StyleSheet, Modal, Share, Platform } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -49,7 +49,24 @@ export default function MeScreen() {
       me: model.me?.name ?? "",
       reports: model.myReports().length,
     };
-    await Share.share({ message: JSON.stringify(payload, null, 2) });
+    const json = JSON.stringify(payload, null, 2);
+    try {
+      if (Platform.OS === "web") {
+        const nav = typeof navigator !== "undefined" ? (navigator as any) : null;
+        if (nav?.share) {
+          await nav.share({ title: "AEGIS export", text: json });
+        } else if (nav?.clipboard?.writeText) {
+          await nav.clipboard.writeText(json);
+          model.setFlash("Export copied to clipboard");
+        } else {
+          model.setFlash("Export ready — sharing not supported here");
+        }
+      } else {
+        await Share.share({ message: json });
+      }
+    } catch {
+      model.setFlash("Export cancelled");
+    }
   };
 
   const doSignOut = async () => {
