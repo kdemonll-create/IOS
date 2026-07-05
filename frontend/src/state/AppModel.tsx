@@ -32,7 +32,6 @@ import {
 import { makeIncident, newId } from "../core/incidentFactory";
 import { store } from "../data/store";
 import * as api from "../data/api";
-import { ApiError } from "../data/api";
 
 export type Session = "loading" | "onboarding" | "ready";
 export type DotState = "on" | "warn" | "off";
@@ -61,7 +60,8 @@ export interface SOSResult {
   fix: Fix | null;
 }
 
-const TOKEN_KEY = "aegis.token";
+const SERVER_KEY = "aegis.server";
+const SECURE_KEY = "aegis.secure"; // "1" once a server session has been established
 const ME_KEY = "aegis.field.me";
 const SETTINGS_KEY = "aegis.field.settings";
 
@@ -81,8 +81,10 @@ interface AppModelValue {
   beacon: BeaconPresentation | null;
   isTrackingLive: boolean;
   locationBlocked: boolean;
+  serverUrl: string;
 
   setFlash: (s: string | null) => void;
+  setServerURL: (s: string) => Promise<void>;
   login: (username: string, password: string) => Promise<void>;
   register: (code: string, username: string, password: string) => Promise<void>;
   continueLocal: (name: string, role?: string | null) => Promise<void>;
@@ -158,6 +160,7 @@ export function AppModelProvider({ children }: { children: React.ReactNode }) {
   const [beacon, setBeacon] = useState<BeaconPresentation | null>(null);
   const [isTrackingLive, setIsTrackingLive] = useState(false);
   const [locationBlocked, setLocationBlocked] = useState(false);
+  const [serverUrl, setServerUrl] = useState<string>(api.getServerBase());
 
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trackSub = useRef<Location.LocationSubscription | null>(null);
@@ -198,16 +201,24 @@ export function AppModelProvider({ children }: { children: React.ReactNode }) {
       } catch {}
     }
 
-    const token = await storage.secureGet(TOKEN_KEY, "");
-    if (token) {
-      api.setToken(token as string);
+    // Server base: saved override or the env default.
+    const savedServer = await storage.getItem(SERVER_KEY, "");
+    if (savedServer) {
+      api.setServerBase(savedServer as string);
+      setServerUrl(savedServer as string);
+    }
+    const wasSecure = (await storage.getItem(SECURE_KEY, "")) === "1";
+
+    if (api.getServerBase()) {
       try {
         const s = await api.serverStatus();
+        setIsOnline(true);
         if (s.mode === "secure" && s.user) {
           setIsSecure(true);
+          store.setSecure(true);
+          await storage.setItem(SECURE_KEY, "1");
           setUser(s.user);
           setRole(s.role);
-          setIsOnline(true);
           await store.pullReference();
           await store.flushOutbox();
           loadReference();
@@ -216,21 +227,27 @@ export function AppModelProvider({ children }: { children: React.ReactNode }) {
           setSession("ready");
           return;
         }
+        // Reachable but no active session -> clear the stale secure flag.
+        await storage.removeItem(SECURE_KEY);
       } catch {
-        // token present but server unreachable -> still allow secure offline use
-        setIsSecure(true);
+        // Server unreachable (offline / blocked). If we were paired before,
+        // keep using the app in secure-offline mode so writes queue.
         setIsOnline(false);
-        loadReference();
-        await resolveSavedIdentity();
-        refreshOutbox();
-        setSession(store.list<Person>("gd_people").length ? "ready" : "onboarding");
-        return;
+        if (wasSecure) {
+          setIsSecure(true);
+          store.setSecure(true);
+          loadReference();
+          await resolveSavedIdentity();
+          refreshOutbox();
+          setSession(store.list<Person>("gd_people").length ? "ready" : "onboarding");
+          return;
+        }
       }
     }
 
     // local-only device mode
-    api.setToken(null);
     setIsSecure(false);
+    store.setSecure(false);
     loadReference();
     await resolveSavedIdentity();
     refreshOutbox();
@@ -245,12 +262,22 @@ export function AppModelProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // ---- server config
+  const setServerURL = useCallback(
+    async (s: string) => {
+      const trimmed = s.trim();
+      api.setServerBase(trimmed);
+      setServerUrl(api.getServerBase());
+      await storage.setItem(SERVER_KEY, trimmed);
+      await bootstrap();
+    },
+    [bootstrap],
+  );
+
   // ---- auth
   const login = useCallback(
     async (username: string, password: string) => {
-      const res = await api.login(username, password);
-      await storage.secureSet(TOKEN_KEY, res.access_token);
-      api.setToken(res.access_token);
+      await api.login(username, password); // sets the session cookie
       await bootstrap();
     },
     [bootstrap],
@@ -258,17 +285,20 @@ export function AppModelProvider({ children }: { children: React.ReactNode }) {
 
   const register = useCallback(
     async (code: string, username: string, password: string) => {
-      const res = await api.register(username, password, code);
-      await storage.secureSet(TOKEN_KEY, res.access_token);
-      api.setToken(res.access_token);
+      await api.redeem(code, username, password);
       await bootstrap();
     },
     [bootstrap],
   );
 
   const signOut = useCallback(async () => {
-    await storage.secureRemove(TOKEN_KEY);
-    api.setToken(null);
+    try {
+      await api.logout();
+    } catch {
+      /* best-effort */
+    }
+    await storage.removeItem(SECURE_KEY);
+    store.setSecure(false);
     setMe(null);
     setUser(null);
     setRole(null);
@@ -628,7 +658,9 @@ export function AppModelProvider({ children }: { children: React.ReactNode }) {
     beacon,
     isTrackingLive,
     locationBlocked,
+    serverUrl,
     setFlash,
+    setServerURL,
     login,
     register,
     continueLocal,

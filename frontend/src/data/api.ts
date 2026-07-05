@@ -1,7 +1,26 @@
-// Thin fetch wrapper over the AEGIS backend. Bearer-token auth (JWT).
+// AEGIS API client — talks DIRECTLY to the Guardian server (globalresponseteam.org)
+// using its native cookie-session contract, mirroring the original iOS APIClient:
+//   POST /api/login   { user, pass }        (sets the session cookie)
+//   POST /api/redeem  { code, user, pass }
+//   POST /api/logout
+//   GET  /api/status  -> { mode, configured, user, role }
+//   GET  /api/collections/{c}          -> [record]
+//   POST /api/collections/{c}  <record> -> upsert by record.id
+//
+// Auth is carried by the httpOnly session cookie (credentials: "include"). On
+// native, fetch uses the platform cookie jar automatically; on web the server
+// must send CORS Allow-Credentials for the app origin.
 import type { SaveOutcome } from "../core/types";
 
-const BASE = (process.env.EXPO_PUBLIC_BACKEND_URL ?? "").replace(/\/$/, "") + "/api";
+const DEFAULT_BASE = (process.env.EXPO_PUBLIC_AEGIS_SERVER ?? "").replace(/\/$/, "");
+let serverBase = DEFAULT_BASE;
+
+export function setServerBase(u: string) {
+  serverBase = (u || "").replace(/\/$/, "");
+}
+export function getServerBase(): string {
+  return serverBase;
+}
 
 export type Collection = "gd_people" | "gd_incidents" | "gd_eaps";
 
@@ -11,27 +30,19 @@ export class ApiError extends Error {
   }
 }
 
-let token: string | null = null;
-export function setToken(t: string | null) {
-  token = t;
-}
-export function getToken(): string | null {
-  return token;
-}
-
-function headers(): Record<string, string> {
-  const h: Record<string, string> = {
-    "Content-Type": "application/json",
-    Accept: "application/json",
-  };
-  if (token) h.Authorization = `Bearer ${token}`;
-  return h;
-}
-
 async function request<T>(path: string, init: RequestInit): Promise<T> {
+  if (!serverBase) throw new ApiError("offline", "No server configured");
   let resp: Response;
   try {
-    resp = await fetch(`${BASE}${path}`, { ...init, headers: { ...headers(), ...(init.headers ?? {}) } });
+    resp = await fetch(`${serverBase}${path}`, {
+      ...init,
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json", // CSRF-critical for the AEGIS API
+        Accept: "application/json",
+        ...(init.headers ?? {}),
+      },
+    });
   } catch {
     throw new ApiError("offline");
   }
@@ -39,8 +50,15 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
   let detail: string | undefined;
   if (text) {
     try {
-      const parsed = JSON.parse(text);
-      detail = typeof parsed?.detail === "string" ? parsed.detail : undefined;
+      const p = JSON.parse(text);
+      detail =
+        typeof p?.message === "string"
+          ? p.message
+          : typeof p?.error === "string"
+            ? p.error
+            : typeof p?.detail === "string"
+              ? p.detail
+              : undefined;
     } catch {
       /* non-JSON body */
     }
@@ -52,43 +70,34 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
 }
 
 // -------- auth
-export interface AuthResult {
-  access_token: string;
-  user: string;
-  role: string;
+export function login(user: string, pass: string): Promise<unknown> {
+  return request("/api/login", { method: "POST", body: JSON.stringify({ user, pass }) });
 }
 
-export function login(username: string, password: string): Promise<AuthResult> {
-  return request<AuthResult>("/auth/login", {
-    method: "POST",
-    body: JSON.stringify({ username, password }),
-  });
+export function redeem(code: string, user: string, pass: string): Promise<unknown> {
+  return request("/api/redeem", { method: "POST", body: JSON.stringify({ code, user, pass }) });
 }
 
-export function register(username: string, password: string, invite_code: string): Promise<AuthResult> {
-  return request<AuthResult>("/auth/register", {
-    method: "POST",
-    body: JSON.stringify({ username, password, invite_code }),
-  });
+export function logout(): Promise<unknown> {
+  return request("/api/logout", { method: "POST", body: JSON.stringify({}) });
 }
 
 export interface StatusResult {
   mode: string;
   user: string | null;
   role: string | null;
+  configured?: boolean;
 }
 export function serverStatus(): Promise<StatusResult> {
-  return request<StatusResult>("/status", { method: "GET" });
+  return request<StatusResult>("/api/status", { method: "GET" });
 }
 
-// -------- records
+// -------- records (opaque collections)
 export function listRecords<T>(col: Collection): Promise<T[]> {
-  return request<T[]>(`/records/${col}`, { method: "GET" });
+  return request<T[]>(`/api/collections/${col}`, { method: "GET" });
 }
 
-export function putRecord<T extends { id: string }>(col: Collection, record: T): Promise<T> {
-  return request<T>(`/records/${col}/${record.id}`, {
-    method: "PUT",
-    body: JSON.stringify(record),
-  });
+export function putRecord<T extends { id: string }>(col: Collection, record: T): Promise<unknown> {
+  // The AEGIS API upserts by the record's own id carried in the body.
+  return request(`/api/collections/${col}`, { method: "POST", body: JSON.stringify(record) });
 }

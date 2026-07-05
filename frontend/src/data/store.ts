@@ -44,10 +44,14 @@ export class Store {
   };
   private outbox: OutboxItem[] = [];
   online = true;
+  private secureMode = false;
   onOutboxSynced?: (count: number) => void;
 
+  setSecure(v: boolean) {
+    this.secureMode = v;
+  }
   private secure() {
-    return api.getToken() != null;
+    return this.secureMode;
   }
 
   async loadLocal(): Promise<void> {

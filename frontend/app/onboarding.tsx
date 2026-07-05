@@ -29,6 +29,9 @@ export default function Onboarding() {
   const [localRole, setLocalRole] = useState("");
   const [showLocal, setShowLocal] = useState(false);
 
+  const [showServer, setShowServer] = useState(false);
+  const [serverInput, setServerInput] = useState(model.serverUrl);
+
   const doSignIn = async () => {
     setSignInError(null);
     const u = user.trim();
@@ -153,6 +156,44 @@ export default function Onboarding() {
           </View>
         ) : (
           <SmallButton title="Set up local identity…" onPress={() => setShowLocal(true)} testID="local-setup-button" />
+        )}
+
+        <View style={styles.divider} />
+
+        {/* Advanced: server URL */}
+        <Pressable onPress={() => setShowServer((s) => !s)} testID="server-toggle">
+          <Text style={styles.disclosure}>{showServer ? "▾" : "▸"} Advanced: server URL</Text>
+        </Pressable>
+        {showServer ? (
+          <View style={{ gap: 10, marginTop: 4 }}>
+            <Field label="SERVER URL">
+              <Input
+                placeholder="https://guardian.example.org"
+                value={serverInput}
+                onChangeText={setServerInput}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                testID="server-url"
+              />
+            </Field>
+            <SmallButton
+              title="Save & connect"
+              testID="server-save-button"
+              onPress={async () => {
+                const s = serverInput.trim();
+                if (!s) {
+                  model.setFlash("Enter a server URL first");
+                  return;
+                }
+                await model.setServerURL(s);
+                model.setFlash("Server updated");
+              }}
+            />
+            <Text style={styles.hint}>Connects sign-in and sync to your AEGIS Guardian server.</Text>
+          </View>
+        ) : (
+          <Text style={styles.hint}>Server: {model.serverUrl || "not set (local only)"}</Text>
         )}
       </Card>
     </KeyboardAwareScrollView>
