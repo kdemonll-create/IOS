@@ -1,0 +1,196 @@
+{
+  "app_name": "AEGIS Field Companion",
+  "personality": "7 Dark-First Utility",
+  "personality_one_liner": "A serious, tactical, and operational safety tool built for low-light legibility and command-center efficiency.",
+  "color": {
+    "surface": "#0A0A0A",
+    "onSurface": "#ECECEC",
+    "surfaceSecondary": "#0E0E0E",
+    "onSurfaceSecondary": "#ECECEC",
+    "surfaceTertiary": "#121212",
+    "onSurfaceTertiary": "#8A8A8A",
+    "surfaceInverse": "#ECECEC",
+    "onSurfaceInverse": "#0A0A0A",
+    "brand": "#E8632A",
+    "brandPrimary": "#E8632A",
+    "onBrandPrimary": "#0A0A0A",
+    "brandSecondary": "#161616",
+    "onBrandSecondary": "#ECECEC",
+    "brandTertiary": "#121212",
+    "onBrandTertiary": "#E8632A",
+    "success": "#6FB98F",
+    "onSuccess": "#0A0A0A",
+    "warning": "#D9A441",
+    "onWarning": "#0A0A0A",
+    "error": "#D96A5B",
+    "onError": "#ECECEC",
+    "info": "#39C0ED",
+    "onInfo": "#0A0A0A",
+    "border": "#1C1C1C",
+    "borderStrong": "#242424",
+    "divider": "#1C1C1C",
+    "faintText": "#5D6877",
+    "warningHigh": "#E08A3C",
+    "panel": "#121212",
+    "panel2": "#161616"
+  },
+  "typography": {
+    "displayFontFamily": "Rajdhani-Medium",
+    "textFontFamily": "JetBrainsMono-Medium",
+    "scale": {
+      "sm": 11,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
+    }
+  },
+  "spacing": {
+    "rule": "Use tight, operational spacing. Ensure safe-area clearances. Elements should feel structurally grouped without excessive whitespace.",
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48
+  },
+  "radius_tokens": {
+    "sm": 6,
+    "md": 12,
+    "lg": 20,
+    "pill": 999
+  },
+  "shadow_tier": "0",
+  "navigation": "bottom_tabs",
+  "icon_set": "Phosphor",
+  "glassmorphism": {
+    "enabled": "false",
+    "do's": [],
+    "dont's": [
+      "No blur or glassmorphism. This is a tactical tool; clarity and performance beat aesthetic softness. Use solid panel colors (#121212, #161616)."
+    ]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "none",
+      "android": "none",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "none",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    {
+      "name": "Onboarding",
+      "purpose": "Secure authentication and device enrollment for field agents.",
+      "states": {
+        "loading": "Tactical spinner with 'AUTHENTICATING...' mono text.",
+        "empty": "N/A",
+        "error": "Red inline text below input fields."
+      },
+      "layout": "Centered AEGIS logo. JWT sign-in form. Collapsible 'invite code redemption'. Local identity 'Continue on this device' and 'advanced server URL' options below. Dark background (#0A0A0A). Inputs should have 1px borders (#242424) and panel backgrounds (#121212)."
+    },
+    {
+      "name": "App Bar (Persistent Top)",
+      "purpose": "Always-visible status and identity header.",
+      "states": {
+        "loading": "N/A",
+        "empty": "N/A",
+        "error": "N/A"
+      },
+      "layout": "Fixed at top. AEGIS mark left, identity name and role/location subline (monospace) center. Connectivity/GPS status dots (green/amber/red) and a red SOS button on the right. Solid background (#0E0E0E) with bottom border (#1C1C1C)."
+    },
+    {
+      "name": "Check-In Tab",
+      "purpose": "Primary operational surface for proof-of-life and status reporting.",
+      "states": {
+        "loading": "Skeleton of the hero ring.",
+        "empty": "N/A",
+        "error": "Failed to submit check-in modal/toast."
+      },
+      "layout": "Hero status ring at top with countdown timer (H:MM:SS) colored by status (green ok, amber due, red overdue). Below: segmented status selector (OK ✓, Minor issue ▲, Need help ■). Optional status note input. 'Attach my location' toggle. Collapsible code-word field (indistinguishable styling for duress). Large 'Check in now' button. Bottom: recent check-ins history list. Pinned entries open location beacon."
+    },
+    {
+      "name": "Report Tab",
+      "purpose": "Structured field incident reporting.",
+      "states": {
+        "loading": "N/A",
+        "empty": "'No recent reports' mono caption.",
+        "error": "Inline error for missing fields."
+      },
+      "layout": "Incident report form: scrollable list of type chips. Severity segmented control (low, elevated, high, critical). Title and description inputs. Location with 'one-shot GPS' button. Photo attachment button. Submit button. Below form: 'My recent reports' list with severity pills."
+    },
+    {
+      "name": "Map Tab",
+      "purpose": "Geospatial awareness of team and incidents.",
+      "states": {
+        "loading": "Map loading state (dark map tiles).",
+        "empty": "N/A",
+        "error": "GPS signal lost banner."
+      },
+      "layout": "Full-screen dark styled react-native-maps. Own location + accuracy circle. Toggles (floating panel #121212) for Incidents/Team markers colored by severity. Footer panel with 'Ping location' and 'Live tracking' (start/stop) buttons. Persistent '● LIVE' indicator overlay when active."
+    },
+    {
+      "name": "Me / Settings Tab",
+      "purpose": "Identity management and device settings.",
+      "states": {
+        "loading": "N/A",
+        "empty": "N/A",
+        "error": "N/A"
+      },
+      "layout": "List-based settings. Identity selection dropdown. Location & privacy toggles. Account/session info. Code words (safe/duress). Data export and clear local data buttons. Version string in footer. Use monospace labels."
+    },
+    {
+      "name": "SOS Overlay",
+      "purpose": "Critical duress signaling.",
+      "states": {
+        "loading": "Ring filling up.",
+        "empty": "N/A",
+        "error": "Not-sent-auth-expired state."
+      },
+      "layout": "Full-screen dark overlay. Central 'Press and HOLD 3 seconds' ring that fills visually with haptic ticks. Emergency alert with location. Honest outcome states (sent, queued, failed)."
+    },
+    {
+      "name": "Distress Beacon Modal",
+      "purpose": "Viewing a specific distress signal location.",
+      "states": {
+        "loading": "Map loading.",
+        "empty": "N/A",
+        "error": "N/A"
+      },
+      "layout": "Full-screen map centered on location. Pulsating beacon + accuracy ring. Header with title/coords/'captured Xs ago' (monospace). Recenter / Open in Maps / Done buttons."
+    }
+  ],
+  "images": {
+    "aegis_logo": {
+      "url": "https://images.unsplash.com/photo-1601437546250-96d9ca473e05?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzOTB8MHwxfHNlYXJjaHwxfHxzaGllbGQlMjBsb2dvfGVufDB8fHx8MTc4MzI3OTE1Nnww&ixlib=rb-4.1.0&q=85",
+      "alt": "AEGIS Tactical Logo placeholder"
+    },
+    "map_placeholder": {
+      "url": "https://images.unsplash.com/photo-1543191878-f6a3e470454e?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjV8MHwxfHNlYXJjaHwxfHxkYXJrJTIwbWFwfGVufDB8fHx8MTc4MzI3OTE1MXww&ixlib=rb-4.1.0&q=85",
+      "alt": "Dark Tactical Map Background"
+    }
+  },
+  "haptics": {
+    "sos_press_hold": "impactHeavy (tick per second)",
+    "sos_activated": "notificationSuccess",
+    "check_in_submit": "impactMedium",
+    "status_segmented_control": "selection",
+    "report_submit": "impactMedium",
+    "live_tracking_toggle": "impactLight",
+    "tab_switch": "selection"
+  },
+  "instructions_to_main_agent": [
+    "STRICT ADHERENCE TO COLOR TOKENS: The user provided exact hex codes (e.g. #0A0A0A, #121212, #E8632A, #D96A5B). These MUST be used exclusively. Do not introduce purple, violet, or other gradients.",
+    "TYPOGRAPHY: Use JetBrainsMono-Medium for all labels, timestamps, metadata, eyebrows, and tactical readouts. Use Rajdhani-Medium for primary display text/headers. Set monospace caps (e.g., '14:32:00Z', 'LOCATION ATTACHED') and 9-11px font sizes heavily as requested.",
+    "COMPONENT STYLE: Use flat solid colors (#121212 panels, #161616 raised panels), 1px borders (#242424 or #1C1C1C). Corner radius 12 (md). No glassmorphism. No heavy shadows.",
+    "SOS HOLD RING: The SOS overlay requires a press-and-hold interaction that visually fills a ring and triggers haptic ticks. Keep the visual extremely focused and serious.",
+    "TAB BAR: Unselected icons should use muted (#8A8A8A). Selected icons should use the brand color (#E8632A) or white depending on the exact asset, but brand orange is preferred. Ensure the custom persistent top app bar remains above the tabs.",
+    "DURESS CODE WORD: The UI must not highlight or give away the duress functionality. It must look identical to a standard check-in note/code word field.",
+    "PERSISTENT OVERLAYS: Ensure a mechanism for 'LIVE LOCATION ON' banners and flash toasts that can float above the entire app structure."
+  ]
+}
