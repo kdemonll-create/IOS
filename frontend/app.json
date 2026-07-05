@@ -1,16 +1,20 @@
 {
   "expo": {
-    "name": "frontend",
+    "name": "AEGIS Field Companion",
     "slug": "frontend",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "frontend",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.emergent.mobileapploader.xff1oy"
+      "bundleIdentifier": "com.emergent.mobileapploader.xff1oy",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Attach your position to check-ins and SOS alerts",
+        "NSPhotoLibraryUsageDescription": "Attach a photo to an incident report"
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +22,12 @@
         "backgroundColor": "#000000"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.emergent.mobileapploader.xff1oy"
+      "package": "com.emergent.mobileapploader.xff1oy",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "READ_MEDIA_IMAGES"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -34,6 +43,18 @@
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#000000"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Attach your position to check-ins and SOS alerts"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Attach a photo to an incident report"
         }
       ]
     ],

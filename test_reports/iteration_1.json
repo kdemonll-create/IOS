@@ -1,0 +1,85 @@
+{
+  "summary": "AEGIS Field Companion — 1:1 port. Backend: 22/22 pytest passed (auth, invites, records CRUD, admin gate, _id stripping). Frontend: onboarding + sign-in (admin/admin123) reaches Check-In tab, invalid creds surface error, SOS overlay opens with press-and-hold and shows ALERT SENT, Report + Map screens render, Me tab enroll works and app-bar updates to enrolled identity. One CRITICAL bug: 'Export my data' calls Share.share() on RN Web without any try/catch or Platform.OS guard, throwing an uncaught 'Share is not supported in this browser' error that dumps a red-screen overlay in the web preview. Minor UX: login failure shows generic 'Server 400' instead of a friendly message. RN Web deprecation warnings (shadow*, pointerEvents) present but non-blocking.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "app/(tabs)/me.tsx doExport",
+        "issue": "Share.share() from 'react-native' is not implemented on RN Web; calling 'Export my data' throws an uncaught error and renders a full-screen error overlay in the web preview. Wrap in try/catch AND branch on Platform.OS==='web' using navigator.share (if available) or a data-URL/clipboard fallback. Reference: /app/frontend/app/(tabs)/me.tsx:52",
+        "testID": "export-button",
+        "priority": "HIGH"
+      },
+      {
+        "component": "app/onboarding.tsx signInError",
+        "issue": "Invalid credentials surface as literal 'Server 400' text (data-testid=\"signin-error\"). Should read the FastAPI 'detail' body (e.g. 'Incorrect username or password') or map by status to a friendly message.",
+        "testID": "signin-error",
+        "priority": "MEDIUM"
+      }
+    ],
+    "integration_issues": [
+      {
+        "flow": "Check-in submit after enroll",
+        "issue": "After enrolling a local identity (app-bar shows 'QA Tester · Field Officer') the check-in submit did not append a row to Recent check-ins in the automated run. Manual verification recommended — state may have been disturbed by the concurrent Share.share crash overlay. Reference: /app/frontend/app/(tabs)/index.tsx:115 checkin-submit / /app/frontend/src/core/checkInComposer.ts",
+        "affected_testIDs": ["checkin-submit", "checkin-history-0"]
+      }
+    ],
+    "design_issues": [
+      {
+        "screen": "Check-In (index.tsx)",
+        "issues": [
+          "App-bar identity reads 'Not signed in — Tap Me to sign in' even after JWT sign-in as admin; per handoff note this is intentional (account vs identity) but consider a clearer label like 'Signed in as admin — pick an identity on Me' to avoid confusion."
+        ]
+      }
+    ],
+    "react_native_issues": [
+      {
+        "component": "react-native Share on Web",
+        "issue": "Share API from 'react-native' has no web implementation; must be Platform-guarded. Reference: /app/frontend/app/(tabs)/me.tsx:2 import and :52 call."
+      },
+      {
+        "component": "shadow* styles",
+        "issue": "Warning: '\"shadow*\" style props are deprecated. Use \"boxShadow\".' Likely in src/components/ui.tsx or theme.ts. Non-blocking but should migrate."
+      },
+      {
+        "component": "props.pointerEvents",
+        "issue": "Warning: 'props.pointerEvents is deprecated. Use style.pointerEvents.' Move pointerEvents prop into the style object on affected components."
+      },
+      {
+        "component": "Animated useNativeDriver",
+        "issue": "Warning on Web: 'useNativeDriver is not supported because the native animated module is missing. Falling back to JS-based animation.' Expected on web preview; add Platform.OS!=='web' guard or accept the fallback. Likely in SOSOverlay countdown or Check-In hero ring."
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/conftest.py",
+    "/app/backend/tests/test_backend_regression.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Wrap Share.share in me.tsx doExport with try/catch AND a Platform.OS==='web' fallback (navigator.share when available, else download JSON blob / copy to clipboard).",
+    "Improve onboarding sign-in error: parse response.json().detail from FastAPI and surface it, and map network failures to 'Cannot reach server'.",
+    "Re-verify Check-in history append end-to-end after fixing the Share crash — the crash overlay likely interfered with the automated flow.",
+    "Migrate deprecated RN Web props: shadow* → boxShadow, and move pointerEvents into style.",
+    "(Optional) Consider showing the JWT-signed account name in the app-bar sub-line, or explicit 'Pick identity on Me' hint, to reduce cognitive load of the account-vs-identity split."
+  ],
+  "critical_code_review_comments": [
+    "server.py: proper _id stripping via clean() — verified; no leaks in list/get/put responses. Good.",
+    "server.py: DELETE returns 200 with {ok:true} even when id does not exist. Acceptable but consider 404 on missing id for stricter semantics.",
+    "server.py:225 InviteCreate role default is unrestricted — an admin can mint an 'admin' invite. That is intentional but worth documenting.",
+    "me.tsx:45-53 doExport has no error handling or Platform branch — this is the primary web-preview crash source.",
+    "onboarding.tsx: sign-in error is a bare 'Server ${status}' string instead of using response.json().detail from FastAPI."
+  ],
+  "updated_files": [
+    "/app/backend/tests/conftest.py (new)",
+    "/app/backend/tests/test_backend_regression.py (new)"
+  ],
+  "success_rate": {"backend": "100% (22/22)", "frontend": "~80% (core flows verified; export crash is a blocker for the Me → Export path)"},
+  "seed_data_creation": "Backend seeds handle themselves (admin/admin123, agent/agent123, invite AEGIS-WELCOME, 3 EAPs). Tests create TEST_-prefixed records and clean up after themselves; TEST_user_* users created via invite redemption remain in DB (not cleaned) — acceptable for regression.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "All backend endpoints verified against public URL EXPO_PUBLIC_BACKEND_URL. Pytest suite at /app/backend/tests/ is idempotent and safe to re-run. For Playwright: use viewport 390x844, sign in with admin/admin123, then go to Me tab and enroll a local identity BEFORE testing Check-In submit (roster starts empty; app-bar shows 'Not signed in' by design until an identity is chosen). Web preview cannot render react-native-maps (fallback panel shown) and cannot invoke Share.share.",
+  "rca_of_issue": "Export crash RCA: react-native's Share module has no web implementation. On web, calling Share.share throws synchronously and the exception bubbles up because doExport has no try/catch. Fix: `if (Platform.OS === 'web') { if (navigator.share) { await navigator.share({ text: ... }); } else { /* download blob or copy */ } } else { await Share.share(...); }` inside a try/catch."
+}
